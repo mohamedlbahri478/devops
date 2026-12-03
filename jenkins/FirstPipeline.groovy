@@ -14,7 +14,7 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/mohamedlbahri478/atelier5-devops-gestion-projets.git'
+                git branch: 'main', url: 'https://github.com/mohamedlbahri478/devops.git'
             }
         }
         stage('Maven Build') {
