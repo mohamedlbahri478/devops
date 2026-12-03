@@ -1,0 +1,97 @@
+# Atelier 5 - Stack complète : MySQL + Spring Boot + Angular
+# À placer à la RACINE du dépôt DevOps-AppGestionDesProjets
+name: gestion-projets
+
+services:
+  # ---------------------------------------------------------
+  # Base de données MySQL 8 (volume nommé persistant)
+  # ---------------------------------------------------------
+  db:
+    image: mysql:8
+    container_name: mysql-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-test_db}
+      MYSQL_USER: ${MYSQL_USER:-devops}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-devops123}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - app-net
+
+  # ---------------------------------------------------------
+  # Backend Spring Boot (Java 17) - port 8080 dans le conteneur
+  # ---------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: ${REGISTRY:-localhost}/gestion-projets-backend:${IMAGE_TAG:-latest}
+    container_name: backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy      # démarre APRÈS que MySQL réponde
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE:-test_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-devops}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-devops123}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    networks:
+      - app-net
+
+  # ---------------------------------------------------------
+  # Frontend Angular servi par nginx (port 80 dans le conteneur)
+  # ---------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        API_URL: ${API_URL:-http://localhost:8080}
+    image: ${REGISTRY:-localhost}/gestion-projets-frontend:${IMAGE_TAG:-latest}
+    container_name: frontend
+    restart: unless-stopped
+    depends_on:
+      - backend                          # démarre APRÈS le backend
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    networks:
+      - app-net
+
+  # ---------------------------------------------------------
+  # (Optionnel) Adminer : interface web MySQL
+  #   docker compose --profile tools up -d
+  # ---------------------------------------------------------
+  adminer:
+    image: adminer
+    container_name: adminer
+    profiles: ["tools"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "${ADMINER_PORT:-8082}:8080"
+    networks:
+      - app-net
+
+# Réseau Docker dédié (bridge défini par l'utilisateur)
+networks:
+  app-net:
+    driver: bridge
+
+# Volume nommé : les données MySQL survivent à `docker compose down`
+volumes:
+  db-data:
