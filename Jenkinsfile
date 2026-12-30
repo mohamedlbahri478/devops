@@ -1,18 +1,21 @@
 // =====================================================================
 // Projet DevOps ESPRIT - Bahri Mohamed - gestion des produits
-// Git -> Maven (clean, compile, tests, install/package) -> SonarQube
-//     -> Docker (images Spring + Angular) -> [Docker Hub] -> deploiement docker compose (MySQL, Grafana)
+// Git -> Maven (clean, compile, tests, install/package) -> SonarQube (Quality Gate bloquant)
+//     -> Docker (images Spring + Angular) -> [Docker Hub] -> [Kubernetes]
+//     -> deploiement docker compose (MySQL, Prometheus, Grafana)
 // =====================================================================
 pipeline {
     agent any
 
     tools {
-        maven 'M2_HOME'    // Maven deja configure dans Jenkins (Tools), Java 21 du systeme
+        maven 'M2_HOME'
     }
 
     parameters {
         booleanParam(name: 'PUSH_DOCKERHUB', defaultValue: false,
                      description: 'Pousser les images sur Docker Hub (credential Jenkins "dockerhub")')
+        booleanParam(name: 'DEPLOY_K8S', defaultValue: false,
+                     description: 'Deployer sur Kubernetes (kubectl + kubeconfig disponibles sur l agent Jenkins)')
     }
 
     options {
@@ -27,6 +30,7 @@ pipeline {
         IMAGE_BACK     = "${DOCKERHUB_USER}/bahrimohamed_${CLASSE}_gestionproduits"
         IMAGE_FRONT    = "${DOCKERHUB_USER}/bahrimohamed_${CLASSE}_gestionproduits-front"
         TAG            = "${BUILD_NUMBER}"
+        MYSQL_DATABASE = 'produitsdb'
     }
 
     stages {
@@ -56,6 +60,11 @@ pipeline {
             post {
                 always {
                     junit 'backend/target/surefire-reports/*.xml'
+                    jacoco(
+                        execPattern: 'backend/target/jacoco.exec',
+                        classPattern: 'backend/target/classes',
+                        sourcePattern: 'backend/src/main/java'
+                    )
                 }
             }
         }
@@ -64,7 +73,7 @@ pipeline {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                        sh 'mvn -B sonar:sonar -Dsonar.projectKey=gestion-produits -Dsonar.host.url=$SONAR_HOST_URL'
+                        sh 'mvn -B sonar:sonar -Dsonar.projectKey=gestion-produits -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml'
                     }
                 }
             }
@@ -73,10 +82,7 @@ pipeline {
         stage('Quality Gate') {
             steps {
                 timeout(time: 5, unit: 'MINUTES') {
-                    script {
-                        def qg = waitForQualityGate()
-                        echo "Statut du Quality Gate : ${qg.status}"
-                    }
+                    waitForQualityGate abortPipeline: true
                 }
                 withSonarQubeEnv('SonarQube') {
                     sh 'curl -s -u "$SONAR_AUTH_TOKEN:" "$SONAR_HOST_URL/api/measures/component?component=gestion-produits&metricKeys=bugs,vulnerabilities,code_smells,coverage"; echo'
@@ -125,13 +131,37 @@ pipeline {
             }
         }
 
-        stage('Deploiement (docker compose)') {
+        stage('Deploiement Kubernetes') {
+            when { expression { return params.DEPLOY_K8S } }
             steps {
                 sh '''
-                    export CLASSE=${CLASSE} DOCKERHUB_USER=${DOCKERHUB_USER} TAG=${TAG}
-                    docker compose -p projet-devops up -d --no-build
-                    docker compose -p projet-devops ps
+                    TMP_K8S=$(mktemp -d)
+                    trap 'rm -rf "$TMP_K8S"' EXIT
+                    cp -r k8s/. "$TMP_K8S/"
+                    sed -i "s|image: .*gestionproduits:.*|image: ${IMAGE_BACK}:${TAG}|g" "$TMP_K8S/02-backend.yaml"
+                    sed -i "s|image: .*gestionproduits-front:.*|image: ${IMAGE_FRONT}:${TAG}|g" "$TMP_K8S/03-frontend.yaml"
+                    kubectl apply -f "$TMP_K8S/00-namespace.yaml"
+                    kubectl create configmap grafana-dashboards -n devops --from-file=monitoring/grafana/dashboards/ --dry-run=client -o yaml | kubectl apply -f -
+                    kubectl apply -f "$TMP_K8S/"
+                    kubectl -n devops rollout status deployment/backend --timeout=180s
+                    kubectl -n devops get pods,svc
                 '''
+            }
+        }
+
+        stage('Deploiement (docker compose)') {
+            steps {
+                // Le fichier .env n'est pas versionne : il est genere ici a partir du credential Jenkins
+                withCredentials([string(credentialsId: 'mysql-root-password', variable: 'MYSQL_ROOT_PASSWORD')]) {
+                    sh '''
+                        umask 077
+                        printf 'DOCKERHUB_USER=%s\nCLASSE=%s\nTAG=%s\nMYSQL_ROOT_PASSWORD=%s\nMYSQL_DATABASE=%s\n' \
+                            "${DOCKERHUB_USER}" "${CLASSE}" "${TAG}" "$MYSQL_ROOT_PASSWORD" "${MYSQL_DATABASE}" > .env
+                        docker compose -f docker-compose-app.yml -p projet-devops up -d --no-build
+                        docker compose -f docker-compose-app.yml -p projet-devops ps
+                        rm -f .env
+                    '''
+                }
             }
         }
     }

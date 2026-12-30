@@ -9,3 +9,5 @@ frontend/.angular/
 *.iml
 .vscode/
 .DS_Store
+# Secrets : fichier .env local (modele : .env.example)
+.env
