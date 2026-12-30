@@ -12,7 +12,7 @@ pipeline {
     }
 
     parameters {
-        booleanParam(name: 'PUSH_DOCKERHUB', defaultValue: false,
+        booleanParam(name: 'PUSH_DOCKERHUB', defaultValue: true,
                      description: 'Pousser les images sur Docker Hub (credential Jenkins "dockerhub")')
         booleanParam(name: 'DEPLOY_K8S', defaultValue: false,
                      description: 'Deployer sur Kubernetes (kubectl + kubeconfig disponibles sur l agent Jenkins)')
@@ -27,8 +27,8 @@ pipeline {
     environment {
         CLASSE         = 'classe'          // A REMPLACER par ta classe en minuscules, ex: 5sim1
         DOCKERHUB_USER = 'mohamedbahri'    // compte Docker Hub (credential Jenkins "dockerhub")
-        IMAGE_BACK     = "${DOCKERHUB_USER}/bahrimohamed_${CLASSE}_gestionproduits"
-        IMAGE_FRONT    = "${DOCKERHUB_USER}/bahrimohamed_${CLASSE}_gestionproduits-front"
+        IMAGE_BACK     = "${DOCKERHUB_USER}/bahrimohamed_gestionproduits"
+        IMAGE_FRONT    = "${DOCKERHUB_USER}/bahrimohamed_gestionproduits-front"
         TAG            = "${BUILD_NUMBER}"
         MYSQL_DATABASE = 'produitsdb'
     }

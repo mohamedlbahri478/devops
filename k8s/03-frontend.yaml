@@ -13,8 +13,8 @@ spec:
     spec:
       containers:
         - name: frontend
-          # A REMPLACER : <dockerhub_user>/bahrimohamed_<classe>_gestionproduits-front:latest
-          image: mohamedbahri/bahrimohamed_classe_gestionproduits-front:latest
+          # Image Docker Hub : mohamedbahri/bahrimohamed_gestionproduits-front:latest
+          image: mohamedbahri/bahrimohamed_gestionproduits-front:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
