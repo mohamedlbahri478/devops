@@ -35,7 +35,7 @@ export class AppComponent implements OnInit {
   charger(): void {
     this.service.getAll().subscribe({
       next: data => { this.produits = data; this.erreur = ''; this.chargement = false; },
-      error: () => { this.erreur = 'Backend injoignable (verifier le conteneur Spring Boot)'; this.chargement = false; }
+      error: () => { this.erreur = 'Backend injoignable, veuillez reessayer plus tard'; this.chargement = false; }
     });
     this.service.valeurStock().subscribe({ next: v => this.valeurStock = v.valeurStock, error: () => {} });
   }
