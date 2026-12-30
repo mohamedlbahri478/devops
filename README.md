@@ -1,4 +1,4 @@
-# Projet DevOps ESPRIT — Bahri Mohamed
+# Projet DevOps ESPRIT — Bahri Mohamed — Classe SSA14
 
 Application **Gestion des produits** : Angular 18 (frontend) + Spring Boot 3.3 / Java 17 (backend) + MySQL 8 (base de données), avec Maven, Git, SonarQube, Jenkins, Docker / Docker Hub, Prometheus et Grafana (Kubernetes en bonus).
 

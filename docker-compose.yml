@@ -22,7 +22,7 @@ services:
     networks: [devops-net]
 
   backend:
-    image: ${DOCKERHUB_USER}/bahrimohamed_${CLASSE}_gestionproduits:${TAG}
+    image: ${DOCKERHUB_USER}/bahrimohamed_gestionproduits:${TAG}
     build: ./backend
     container_name: produits-backend
     restart: unless-stopped
@@ -38,7 +38,7 @@ services:
     networks: [devops-net]
 
   frontend:
-    image: ${DOCKERHUB_USER}/bahrimohamed_${CLASSE}_gestionproduits-front:${TAG}
+    image: ${DOCKERHUB_USER}/bahrimohamed_gestionproduits-front:${TAG}
     build: ./frontend
     container_name: produits-frontend
     restart: unless-stopped

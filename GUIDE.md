@@ -1,6 +1,6 @@
 # Projet DevOps — Guide pas à pas
 
-**Étudiant :** Bahri Mohamed — ESPRIT, A.U. 2025-2026  
+**Étudiant :** Bahri Mohamed — **Classe :** SSA14 — ESPRIT, A.U. 2025-2026  
 **Application :** « Gestion des produits » — **Frontend Angular 18** + **Backend Spring Boot 3.3 (Java 17)** + **Base de données MySQL 8**  
 **Chaîne DevOps :** Git → Maven → SonarQube → Jenkins → Docker / Docker Hub → Docker Compose (→ Kubernetes en bonus) → Prometheus + Grafana
 
@@ -10,21 +10,21 @@
 
 ## 0. Ce qu'il faut remplacer avant de rendre le projet
 
-| Où | Valeur actuelle | À mettre |
+| Où | Valeur actuelle | Configuration retenue |
 |---|---|---|
-| Nom du dépôt Git / dossier | `CLASSE_BahriMohamed` | ta classe, ex. `5SIM1_BahriMohamed` (ou `5SIM1-BahriMohamed` comme dans l'exemple du sujet) |
-| `.env` → `CLASSE` | `classe` | ta classe **en minuscules**, ex. `5sim1` |
+| Nom du dossier | SSA14_BahriMohamed | Classe SSA14 |
+| `.env` → `CLASSE` | `SSA14` | Classe SSA14 |
 | `.env` → `DOCKERHUB_USER` | `bahrimohamed` | ton identifiant Docker Hub |
-| `Jenkinsfile` → `CLASSE`, `DOCKERHUB_USER` | idem | idem |
-| `k8s/02-backend.yaml`, `k8s/03-frontend.yaml` (bonus) | `bahrimohamed/bahrimohamed_classe_...` | ton compte + ta classe |
+| `Jenkinsfile` → `CLASSE`, `DOCKERHUB_USER` | `SSA14`, `mohamedbahri` | Classe SSA14 et compte mohamedbahri |
+| `k8s/02-backend.yaml`, `k8s/03-frontend.yaml` (bonus) | `mohamedbahri/bahrimohamed_gestionproduits` et `mohamedbahri/bahrimohamed_gestionproduits-front` | Images publiées sur Docker Hub |
 | `Jenkinsfile` (bloc email commenté) | `ton.email@esprit.tn` | ton email (si tu actives le bonus) |
 
-**Nom des images Docker** (format du sujet `nomprenom_classe_nomProjet`) :
+**Nom des images Docker utilisées** (classe SSA14) :
 
-- backend : `<dockerhub_user>/bahrimohamed_<classe>_gestionproduits`
-- frontend : `<dockerhub_user>/bahrimohamed_<classe>_gestionproduits-front`
+- backend : `mohamedbahri/bahrimohamed_gestionproduits`
+- frontend : `mohamedbahri/bahrimohamed_gestionproduits-front`
 
-> Docker Hub **refuse les majuscules** dans les noms d'images : `FoulenBENFOULEN-5SIM1-...` de l'exemple doit être écrit en minuscules (`bahrimohamed_5sim1_gestionproduits`). Explique-le si on te pose la question.
+> Docker Hub **refuse les majuscules** dans les noms d'images : les noms des images sont écrits en minuscules, comme `bahrimohamed_gestionproduits`. Explique-le si on te pose la question.
 
 ---
 
@@ -45,7 +45,7 @@
 Arborescence :
 
 ```
-CLASSE_BahriMohamed/
+SSA14_BahriMohamed/
 ├── backend/                 API Spring Boot (Maven, Java 17)
 │   ├── pom.xml              Actuator, Micrometer Prometheus, JaCoCo, plugin Sonar
 │   ├── Dockerfile           eclipse-temurin:17-jre-alpine
@@ -54,7 +54,7 @@ CLASSE_BahriMohamed/
 │   ├── Dockerfile           multi-stage node:20-alpine -> nginx:alpine
 │   └── nginx.conf           sert Angular et redirige /api vers le backend
 ├── docker-compose.yml       frontend + backend + mysqldb + prometheus + grafana
-├── .env                     classe, compte Docker Hub, mot de passe MySQL
+├── .env                     SSA14, compte Docker Hub, mot de passe MySQL
 ├── Jenkinsfile              pipeline CI/CD complet
 ├── infra/                   docker-compose-tools.yml (SonarQube + Jenkins) et image Jenkins
 ├── monitoring/              prometheus.yml + provisioning Grafana + dashboard JSON
@@ -120,15 +120,15 @@ Résultat attendu : `Tests run: 7, Failures: 0, Errors: 0` et `BUILD SUCCESS`. L
 
 ---
 
-## 3. Git (étape 4) — dépôt `classe_nomEtudiant`
+## 3. Git (étape 4) — dépôt `SSA14_BahriMohamed`
 
 Le dépôt local est déjà initialisé avec un historique de commits (`git log --oneline`).
 
 ```bash
 # 1) renommer le dossier avec ta classe
-mv CLASSE_BahriMohamed 5SIM1_BahriMohamed && cd 5SIM1_BahriMohamed
-# 2) créer sur GitHub un dépôt VIDE nommé 5SIM1_BahriMohamed (compte mohamedlbahri478)
-git remote add origin https://github.com/mohamedlbahri478/5SIM1_BahriMohamed.git
+cd SSA14_BahriMohamed
+# 2) créer sur GitHub un dépôt VIDE nommé SSA14_BahriMohamed (compte mohamedlbahri478)
+git remote add origin https://github.com/mohamedlbahri478/SSA14_BahriMohamed.git
 git branch -M main
 git push -u origin main          # mot de passe = Personal Access Token GitHub
 ```
@@ -237,8 +237,8 @@ docker compose logs -f backend
 
 | Service | URL | Image |
 |---|---|---|
-| frontend (Angular + nginx) | http://localhost:4200 | `<user>/bahrimohamed_<classe>_gestionproduits-front` |
-| backend (Spring Boot) | http://localhost:8080/api/produits | `<user>/bahrimohamed_<classe>_gestionproduits` |
+| frontend (Angular + nginx) | http://localhost:4200 | `mohamedbahri/bahrimohamed_gestionproduits-front` |
+| backend (Spring Boot) | http://localhost:8080/api/produits | `mohamedbahri/bahrimohamed_gestionproduits` |
 | mysqldb (MySQL 8) | localhost:3306 (root/root) | `mysql:8.0` + volume `mysql_data` |
 | Prometheus | http://localhost:9090 | `prom/prometheus` |
 | Grafana | http://localhost:3000 (admin/admin) | `grafana/grafana` |
@@ -254,8 +254,8 @@ Push manuel vers Docker Hub (ce que fait Jenkins) :
 
 ```bash
 docker login -u <user>
-docker push <user>/bahrimohamed_<classe>_gestionproduits:latest
-docker push <user>/bahrimohamed_<classe>_gestionproduits-front:latest
+docker push mohamedbahri/bahrimohamed_gestionproduits:latest
+docker push mohamedbahri/bahrimohamed_gestionproduits-front:latest
 ```
 
 Tester l'API :
@@ -295,8 +295,8 @@ Manifests dans `k8s/` : namespace `devops`, MySQL (Secret, PVC, Deployment, Serv
 ```bash
 minikube start
 # images : soit poussées sur Docker Hub, soit chargées dans minikube :
-minikube image load <user>/bahrimohamed_<classe>_gestionproduits:latest
-minikube image load <user>/bahrimohamed_<classe>_gestionproduits-front:latest
+minikube image load mohamedbahri/bahrimohamed_gestionproduits:latest
+minikube image load mohamedbahri/bahrimohamed_gestionproduits-front:latest
 kubectl apply -f k8s/00-namespace.yaml
 kubectl create configmap grafana-dashboards -n devops --from-file=monitoring/grafana/dashboards/
 kubectl apply -f k8s/
@@ -323,7 +323,7 @@ Pour l'ajouter au pipeline : remplacer le stage *Déploiement* par `kubectl appl
 ## 10. Déroulé conseillé pour la soutenance (≈ 10 min)
 
 1. **Architecture** (schéma section 1) : 3 parties frontend / backend / base + chaîne CI/CD + monitoring.
-2. **Git** : dépôt GitHub `5SIM1_BahriMohamed`, `git log`, petite modification + commit + push en direct.
+2. **Git** : dépôt GitHub `SSA14_BahriMohamed`, `git log`, petite modification + commit + push en direct.
 3. **Maven** : `mvn clean install` en ligne de commande → 7 tests OK, BUILD SUCCESS.
 4. **Jenkins** : le push déclenche le job (ou *Build Now*) → *Stage View* vert, résultats JUnit, artefact.
 5. **SonarQube** : dashboard du projet, Quality Gate *Passed*, couverture 88 %, explication du hotspot.
