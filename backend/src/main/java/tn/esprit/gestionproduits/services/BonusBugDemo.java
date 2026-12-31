@@ -1,4 +1,4 @@
-﻿package tn.esprit.gestionproduits.services;
+package tn.esprit.gestionproduits.services;
 
 /**
  * Classe temporaire pour le bonus Atelier 6 (demonstration de detection d'un NullPointerException par SonarQube).
